@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Add to to-dos</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --tp-bg: var(--background, #ffffff);
+    --tp-fg: var(--foreground, #18181b);
+    --tp-muted: var(--muted-foreground, #71717a);
+    --tp-border: var(--border, #e4e4e7);
+    --tp-card: var(--card, #fafafa);
+    --tp-primary: var(--primary, #4f46e5);
+    --tp-on-primary: #ffffff;
+    --tp-danger: #e5484d;
+    --tp-warn: #f59e0b;
+    --tp-ok: #16a34a;
+    --tp-hover: color-mix(in srgb, var(--tp-fg) 5%, transparent);
+    --tp-ring: color-mix(in srgb, var(--tp-primary) 50%, transparent);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --tp-bg: var(--background, #18181b);
+      --tp-fg: var(--foreground, #f4f4f5);
+      --tp-muted: var(--muted-foreground, #a1a1aa);
+      --tp-border: var(--border, #3f3f46);
+      --tp-card: var(--card, #232327);
+      --tp-primary: var(--primary, #818cf8);
+      --tp-danger: #f87171;
+      --tp-warn: #fbbf24;
+      --tp-ok: #4ade80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--tp-bg);
+    color: var(--tp-fg);
+    font: 13px/1.5 var(--font-sans, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--tp-ring); outline-offset: 1px; }
+  #app { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .head { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .ptitle { font-weight: 600; font-size: 13.5px; }
+  .origin { font-size: 11.5px; color: var(--tp-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .origin[hidden], .note[hidden], .files[hidden] { display: none; }
+  .note { font-size: 11.5px; color: var(--tp-warn); background: color-mix(in srgb, var(--tp-warn) 10%, transparent); border: 1px solid color-mix(in srgb, var(--tp-warn) 35%, transparent); border-radius: 7px; padding: 4px 8px; }
+  .field {
+    font: inherit; font-size: 13px; border-radius: 8px;
+    border: 1px solid var(--tp-border);
+    background: var(--tp-bg); color: var(--tp-fg);
+    transition: border-color .12s;
+  }
+  .field:focus { outline: none; border-color: var(--tp-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tp-primary) 18%, transparent); }
+  textarea.field { width: 100%; min-height: 76px; max-height: 220px; resize: vertical; padding: 8px 10px; }
+  .counter { font-size: 11px; color: var(--tp-muted); text-align: right; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .counter.over { color: var(--tp-danger); }
+  .files { font-size: 11.5px; color: var(--tp-muted); display: flex; flex-wrap: wrap; gap: 4px; }
+  .files span { border: 1px solid var(--tp-border); border-radius: 99px; padding: 0 7px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .row .spacer { flex: 1; }
+  .lbl { font-size: 12px; color: var(--tp-muted); }
+  input[type="date"].field { font-size: 12.5px; padding: 5px 7px; width: 136px; }
+  .btn {
+    appearance: none; font-size: 12.5px; line-height: 1; cursor: pointer;
+    padding: 7px 12px; border-radius: 7px;
+    border: 1px solid var(--tp-border);
+    background: var(--tp-card); color: var(--tp-fg); white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--tp-muted); }
+  .btn.primary { background: var(--tp-primary); border-color: var(--tp-primary); color: var(--tp-on-primary); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn:disabled { opacity: 0.5; cursor: default; filter: none; }
+  .icon-btn { appearance: none; border: 1px solid transparent; background: transparent; color: var(--tp-muted); font-size: 17px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+  .icon-btn:hover { background: var(--tp-hover); color: var(--tp-warn); }
+  .icon-btn.on { color: var(--tp-warn); }
+  .qbtn { appearance: none; font-size: 11.5px; padding: 3px 9px; border-radius: 99px; cursor: pointer; border: 1px solid var(--tp-border); background: transparent; color: var(--tp-muted); }
+  .qbtn:hover { color: var(--tp-fg); border-color: var(--tp-muted); }
+  .qbtn.on { color: var(--tp-primary); border-color: var(--tp-primary); background: color-mix(in srgb, var(--tp-primary) 10%, transparent); }
+  .hint { font-size: 11px; color: var(--tp-muted); }
+  .done-box { display: flex; align-items: center; gap: 10px; padding: 8px 2px; }
+  .done-box[hidden], #form[hidden] { display: none; }
+  .done-mark { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: var(--tp-on-primary); background: var(--tp-ok); font-size: 14px; }
+  .done-msg { color: var(--tp-fg); flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .done-msg .sub { color: var(--tp-muted); font-size: 12px; }
+  .err { color: var(--tp-danger); font-size: 12px; }
+  .err:empty { display: none; }
+  .ro-msg { color: var(--tp-muted); padding: 8px 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="head">
+    <div class="ptitle" id="ptitle"></div>
+    <div class="origin" id="origin" hidden></div>
+  </div>
+  <div class="note" id="dup" hidden></div>
+
+  <div id="form">
+    <textarea id="text" class="field" spellcheck="false" maxlength="2000"></textarea>
+    <div class="counter" id="counter"></div>
+    <div class="files" id="files" hidden></div>
+    <div class="row" style="margin-top:6px">
+      <span class="lbl" id="lbl-due"></span>
+      <input type="date" id="due" class="field">
+      <button type="button" class="qbtn" id="due-today" data-q="0"></button>
+      <button type="button" class="qbtn" id="due-tomorrow" data-q="1"></button>
+      <button type="button" class="qbtn" id="due-week" data-q="7"></button>
+      <button type="button" class="icon-btn" id="prio" aria-pressed="false"></button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <span class="hint" id="hint"></span>
+      <span class="spacer"></span>
+      <button type="button" class="btn primary" id="add"></button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+  </div>
+
+  <div class="done-box" id="done" hidden role="status">
+    <span class="done-mark" aria-hidden="true">✓</span>
+    <div class="done-msg"><span id="done-text"></span><div class="sub" id="done-sub"></div></div>
+    <button type="button" class="btn" id="again"></button>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const STORE_KEY = 'task-pad:tasks';
+const MAX_TITLE = 300;
+const state = { zh: true, prio: 0, busy: false, ctx: null, me: null, readOnly: false, prefill: '' };
+
+function $(id) { return document.getElementById(id); }
+function T(zhText, enText) { return state.zh ? zhText : enText; }
+function isZh(loc) { return String(loc || 'en').toLowerCase().indexOf('zh') === 0; }
+
+function cut(s, n) {
+  const a = Array.from(String(s));
+  return a.length <= n ? String(s) : a.slice(0, Math.max(0, n - 1)).join('') + '…';
+}
+function oneLine(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+function fmtDate(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function todayStr() { return fmtDate(new Date()); }
+function addDays(dateStr, n) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  d.setDate(d.getDate() + n);
+  return fmtDate(d);
+}
+
+function renderChrome() {
+  document.documentElement.lang = state.zh ? 'zh' : 'en';
+  $('ptitle').textContent = T('记成待办', 'Add to to-dos');
+  $('text').placeholder = T('要做什么…', 'What to do…');
+  $('lbl-due').textContent = T('截止', 'Due');
+  $('due').title = T('截止日期', 'Due date');
+  $('due-today').textContent = T('今天', 'Today');
+  $('due-tomorrow').textContent = T('明天', 'Tomorrow');
+  $('due-week').textContent = T('下周', 'Next week');
+  $('add').textContent = T('添加到待办', 'Add to-do');
+  $('again').textContent = T('再记一条', 'Add another');
+  $('hint').textContent = T('回车添加 · Shift+回车换行', 'Enter to add · Shift+Enter for a new line');
+  renderOrigin();
+  updatePrio();
+  updateQuick();
+  updateCounter();
+}
+
+function updatePrio() {
+  $('prio').textContent = state.prio ? '★' : '☆';
+  $('prio').classList.toggle('on', state.prio === 1);
+  $('prio').setAttribute('aria-pressed', state.prio ? 'true' : 'false');
+  $('prio').title = state.prio ? T('重要（点一下取消）', 'Important (click to unmark)') : T('标为重要', 'Mark important');
+}
+
+function updateQuick() {
+  const v = $('due').value;
+  const today = todayStr();
+  document.querySelectorAll('.qbtn[data-q]').forEach(function (b) {
+    b.classList.toggle('on', !!v && v === addDays(today, Number(b.dataset.q)));
+  });
+}
+
+function titleLength() { return Array.from(oneLine($('text').value)).length; }
+function updateCounter() {
+  const n = titleLength();
+  const el = $('counter');
+  // only worth showing once it gets long
+  el.textContent = n > MAX_TITLE - 60 ? n + ' / ' + MAX_TITLE : '';
+  el.classList.toggle('over', n > MAX_TITLE);
+}
+
+function buildSource() {
+  const c = state.ctx;
+  if (!c || !c.message) return null;
+  const msg = c.message;
+  const src = {
+    room: c.room && c.room.name ? String(c.room.name) : '',
+    by: msg.by && msg.by.name ? String(msg.by.name) : '',
+    seq: Number(msg.seq) || 0
+  };
+  return (src.room || src.by) ? src : null;
+}
+
+function renderOrigin() {
+  const c = state.ctx;
+  if (!c || !c.message) { $('origin').hidden = true; return; }
+  const msg = c.message;
+  const who = msg.by && msg.by.name ? msg.by.name : '';
+  const room = c.room && c.room.name ? ('#' + c.room.name) : '';
+  if (!room && !who) { $('origin').hidden = true; return; }
+  $('origin').textContent = T('来自 ', 'from ') + [who, room].filter(Boolean).join(' · ');
+  $('origin').title = $('origin').textContent;
+  $('origin').hidden = false;
+}
+
+// The message's own words, or its file names when it is only files.
+function prefillFrom(msg) {
+  let text = oneLine(msg.text);
+  if (!text && Array.isArray(msg.files) && msg.files.length) {
+    text = msg.files.map(function (f) { return f && f.name ? String(f.name) : ''; }).filter(Boolean).join(', ');
+  }
+  return cut(text, MAX_TITLE);
+}
+
+function renderFiles(msg) {
+  const box = $('files');
+  box.textContent = '';
+  const files = Array.isArray(msg.files) ? msg.files.filter(function (f) { return f && f.name; }) : [];
+  if (!files.length || !oneLine(msg.text)) { box.hidden = true; return; }
+  const lead = document.createElement('span');
+  lead.style.border = '0';
+  lead.style.paddingLeft = '0';
+  lead.textContent = T('附件：', 'Files: ');
+  box.appendChild(lead);
+  for (const f of files.slice(0, 6)) {
+    const s = document.createElement('span');
+    s.textContent = String(f.name);
+    s.title = String(f.name);
+    box.appendChild(s);
+  }
+  if (files.length > 6) {
+    const more = document.createElement('span');
+    more.textContent = '+' + (files.length - 6);
+    box.appendChild(more);
+  }
+  box.hidden = false;
+}
+
+// Has this very message been turned into a to-do before?
+async function checkDuplicate() {
+  const src = buildSource();
+  if (!src || !src.seq) return;
+  let raw = null;
+  try { raw = await space.storage.get(STORE_KEY, { scope: 'user' }); } catch (e) { return; }
+  if (!Array.isArray(raw)) return;
+  const hit = raw.find(function (t) {
+    return t && t.source && Number(t.source.seq) === src.seq && String(t.source.room || '') === src.room;
+  });
+  if (!hit) return;
+  $('dup').textContent = hit.done
+    ? T('这条消息之前记过一次，已经完成了。', 'This message was added before and is already done.')
+    : T('这条消息之前已经记成待办了（还没完成）。', 'This message is already on your to-dos (still open).');
+  $('dup').hidden = false;
+}
+
+async function add() {
+  if (state.busy || state.readOnly) return;
+  const title = oneLine($('text').value);
+  if (!title) { $('text').focus(); return; }
+  if (Array.from(title).length > MAX_TITLE) {
+    $('err').textContent = T('太长了：最多 ' + MAX_TITLE + ' 个字。', 'Too long: at most ' + MAX_TITLE + ' characters.');
+    $('text').focus();
+    return;
+  }
+  state.busy = true;
+  $('add').disabled = true;
+  $('err').textContent = '';
+  try {
+    const args = {
+      title: title,
+      priority: state.prio ? 'high' : 'normal',
+      today: todayStr()
+    };
+    const due = $('due').value;
+    if (due) args.due = due;
+    const src = buildSource();
+    if (src) args.source = src;
+    const res = await space.fn('todoAdd', args);
+    if (!res || res.ok !== true) throw new Error((res && res.message) || T('未知错误', 'unknown error'));
+    const t = res.task || {};
+    $('done-text').textContent = T('已加入待办：「' + cut(t.title || title, 40) + '」', 'Added: "' + cut(t.title || title, 48) + '"');
+    const parts = [];
+    if (t.due) parts.push(T('截止 ' + t.due, 'due ' + t.due));
+    if (t.priority === 'high') parts.push(T('重要', 'important'));
+    parts.push(T('在「待办与日程」里查看', 'see it in Task Pad'));
+    $('done-sub').textContent = parts.join(' · ');
+    $('form').hidden = true;
+    $('dup').hidden = true;
+    $('done').hidden = false;
+    $('again').focus();
+  } catch (e) {
+    $('err').textContent = T('没记上：', 'Not saved: ') + (e && e.message ? e.message : String(e));
+  } finally {
+    state.busy = false;
+    $('add').disabled = false;
+  }
+}
+
+function resetForm() {
+  $('text').value = '';
+  $('due').value = '';
+  state.prio = 0;
+  updatePrio();
+  updateQuick();
+  updateCounter();
+  $('err').textContent = '';
+  $('done').hidden = true;
+  $('form').hidden = false;
+  $('text').focus();
+}
+
+function wire() {
+  $('add').addEventListener('click', add);
+  $('again').addEventListener('click', resetForm);
+  $('prio').addEventListener('click', function () { state.prio = state.prio ? 0 : 1; updatePrio(); });
+  document.querySelectorAll('.qbtn[data-q]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      const v = addDays(todayStr(), Number(b.dataset.q));
+      // pressing the chosen one again clears the date
+      $('due').value = $('due').value === v ? '' : v;
+      updateQuick();
+    });
+  });
+  $('due').addEventListener('change', updateQuick);
+  $('due').addEventListener('input', updateQuick);
+  $('text').addEventListener('input', function () { updateCounter(); if ($('err').textContent) $('err').textContent = ''; });
+  $('text').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); add(); }
+  });
+}
+
+function boot() {
+  if (!window.space || !window.space.fn || !window.space.ui) {
+    document.body.textContent = 'This page runs inside Mira as a plugin page.';
+    return;
+  }
+  try { state.zh = isZh((space.ui.locale && space.ui.locale()) || navigator.language); }
+  catch (e) { state.zh = isZh(navigator.language); }
+  wire();
+  renderChrome();
+  try {
+    if (space.ui.onLocale) space.ui.onLocale(function (loc) { state.zh = isZh(loc || navigator.language); renderChrome(); });
+  } catch (e) {}
+
+  (async function init() {
+    try { state.me = await space.me(); } catch (e) { state.me = null; }
+    // context() is read after me(); like the other SDK calls it may answer
+    // with a promise, so await it either way
+    try { state.ctx = space.context ? await Promise.resolve(space.context()) : null; } catch (e) { state.ctx = null; }
+    state.readOnly = !!(state.me && state.me.role === 'viewer');
+    if (state.readOnly) {
+      $('form').hidden = true;
+      const p = document.createElement('div');
+      p.className = 'ro-msg';
+      p.textContent = T('你在这里只能查看，不能添加待办。', 'You can only look here; adding to-dos is not available.');
+      $('app').appendChild(p);
+    }
+    const c = state.ctx;
+    if (c && c.message) {
+      const pre = prefillFrom(c.message);
+      if (pre && !$('text').value) $('text').value = pre;
+      renderFiles(c.message);
+    }
+    renderOrigin();
+    updateCounter();
+    if (!state.readOnly) {
+      const ta = $('text');
+      ta.focus();
+      try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {}
+    }
+    checkDuplicate();
+  })().catch(function () {});
+}
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+{
+  "name": "task-pad",
+  "version": "0.2.0",
+  "description": "A to-do list and month calendar: quick add with due dates and priority, a status line on the right bar, Inbox reminders for what is due today or overdue (kept up to date day by day), agent tools (list/add/update/done) and a 'turn a message into a to-do' menu item.",
+  "extensions": {
+    "pro.mira": {
+      "apiVersion": 1,
+      "displayName": "Task Pad",
+      "displayNameZh": "待办与日程",
+      "descriptionZh": "轻量待办清单 + 月历：到期日与优先级、右栏状态行、今天到期或逾期的提醒进收件箱（按天自动更新）；给智能体提供 todo_list / todo_add / todo_update / todo_done 工具，还能把频道消息一键记成待办。",
+      "category": "productivity",
+      "permissions": [
+        "inbox:post"
+      ],
+      "functions": {
+        "entry": "pro.mira/functions.js",
+        "timeoutSec": 20
+      },
+      "icon": "pro.mira/assets/icon.png",
+      "cover": "pro.mira/assets/cover.png",
+      "contributes": {
+        "apps": [
+          {
+            "id": "todo",
+            "title": "To-dos",
+            "titleZh": "待办与日程",
+            "ui": "pro.mira/ui/todo.html",
+            "surfaces": [
+              "desktop",
+              "web"
+            ],
+            "status": true
+          }
+        ],
+        "slots": [
+          {
+            "id": "msg-todo",
+            "slot": "message.menu",
+            "title": "Add to to-dos",
+            "titleZh": "记成待办",
+            "run": {
+              "ui": "pro.mira/ui/msg-todo.html"
+            },
+            "popover": {
+              "width": 460,
+              "maxHeight": 520
+            }
+          }
+        ],
+        "tools": [
+          {
+            "name": "todo_list",
+            "fn": "todoList",
+            "description": "List the personal to-dos of the person this turn runs for. Returns each task with id, title, due (YYYY-MM-DD or null), priority (high/normal), done and state (overdue/today/tomorrow/future/none). Open tasks by default.",
+            "input": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "done",
+                    "all"
+                  ],
+                  "description": "Which tasks to list: open (default), done, or all."
+                },
+                "due": {
+                  "type": "string",
+                  "description": "Keep only tasks due on this day: today, tomorrow, overdue, week, none, or a YYYY-MM-DD date."
+                }
+              }
+            }
+          },
+          {
+            "name": "todo_add",
+            "fn": "todoAdd",
+            "description": "Add a personal to-do for the person this turn runs for (the same list the Task Pad page shows). Returns the created task with its id.",
+            "input": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "description": "What to do, one line."
+                },
+                "due": {
+                  "type": "string",
+                  "description": "Due date as YYYY-MM-DD, or today / tomorrow / next-week."
+                },
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "high",
+                    "normal"
+                  ],
+                  "description": "high marks the task as important."
+                }
+              },
+              "required": [
+                "title"
+              ]
+            }
+          },
+          {
+            "name": "todo_update",
+            "fn": "todoUpdate",
+            "description": "Change one personal to-do: rename it, move or clear its due date, change its priority, or mark it done / not done. Give the id from todo_list, or part of its title (match, open tasks only). If several open tasks match, nothing changes and the candidates are returned. Returns the updated task.",
+            "input": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Task id from todo_list."
+                },
+                "match": {
+                  "type": "string",
+                  "description": "Part of the task title, case-insensitive; used when the id is not known."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "New title, one line."
+                },
+                "due": {
+                  "type": "string",
+                  "description": "New due date: YYYY-MM-DD, today, tomorrow, next-week, or none to clear it."
+                },
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "high",
+                    "normal"
+                  ],
+                  "description": "high marks the task as important."
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "true marks it done, false reopens it."
+                }
+              }
+            }
+          },
+          {
+            "name": "todo_done",
+            "fn": "todoDone",
+            "description": "Mark an open to-do as done. Give the id from todo_list, or part of its title (match). If several open tasks match, nothing changes and the candidates are returned so you can call again with a longer match or an id.",
+            "input": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Task id from todo_list."
+                },
+                "match": {
+                  "type": "string",
+                  "description": "Part of the task title, case-insensitive; used when the id is not known."
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
