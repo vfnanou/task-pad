@@ -90,6 +90,13 @@
   .err { color: var(--tp-danger); font-size: 12px; }
   .err:empty { display: none; }
   .ro-msg { color: var(--tp-muted); padding: 8px 0; }
+  .seg { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--tp-hover); border: 1px solid var(--tp-border); align-self: flex-start; }
+  .seg[hidden] { display: none; }
+  .seg button { appearance: none; border: 0; background: transparent; color: var(--tp-muted); font-size: 12.5px; padding: 4px 12px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+  .seg button:hover { color: var(--tp-fg); }
+  .seg button[aria-checked="true"] { background: var(--tp-bg); color: var(--tp-fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  select.field { font-size: 12.5px; padding: 5px 6px; max-width: 170px; }
+  .team-only[hidden], .mine-only[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -97,6 +104,10 @@
   <div class="head">
     <div class="ptitle" id="ptitle"></div>
     <div class="origin" id="origin" hidden></div>
+  </div>
+  <div class="seg" id="seg" role="radiogroup" hidden>
+    <button type="button" role="radio" id="t-mine" data-t="mine" aria-checked="true"></button>
+    <button type="button" role="radio" id="t-team" data-t="team" aria-checked="false"></button>
   </div>
   <div class="note" id="dup" hidden></div>
 
@@ -110,7 +121,11 @@
       <button type="button" class="qbtn" id="due-today" data-q="0"></button>
       <button type="button" class="qbtn" id="due-tomorrow" data-q="1"></button>
       <button type="button" class="qbtn" id="due-week" data-q="7"></button>
-      <button type="button" class="icon-btn" id="prio" aria-pressed="false"></button>
+      <button type="button" class="icon-btn mine-only" id="prio" aria-pressed="false"></button>
+    </div>
+    <div class="row team-only" id="who-row" style="margin-top:6px" hidden>
+      <span class="lbl" id="lbl-who"></span>
+      <select id="who" class="field"></select>
     </div>
     <div class="row" style="margin-top:10px">
       <span class="hint" id="hint"></span>
@@ -132,7 +147,18 @@
 
 const STORE_KEY = 'task-pad:tasks';
 const MAX_TITLE = 300;
-const state = { zh: true, prio: 0, busy: false, ctx: null, me: null, readOnly: false, prefill: '' };
+const PREFS_KEY = 'task-pad:prefs';
+const TEAM_PREFIX = 'task-pad:team:';
+const state = { zh: true, prio: 0, busy: false, ctx: null, me: null, readOnly: false, prefill: '', target: 'mine', people: {}, teamDoc: null };
+
+function hash36(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); }
+// must equal teamKey() in functions.js
+function teamKey(roomId) {
+  const id = String(roomId || '').trim();
+  const safe = id.replace(/[^A-Za-z0-9._:@-]/g, '_').slice(0, 100);
+  return TEAM_PREFIX + (safe === id ? safe : safe + '~' + hash36(id));
+}
+function canTeam() { return !!(state.ctx && state.ctx.room && state.ctx.room.id); }
 
 function $(id) { return document.getElementById(id); }
 function T(zhText, enText) { return state.zh ? zhText : enText; }
@@ -166,6 +192,11 @@ function renderChrome() {
   $('add').textContent = T('添加到待办', 'Add to-do');
   $('again').textContent = T('再记一条', 'Add another');
   $('hint').textContent = T('回车添加 · Shift+回车换行', 'Enter to add · Shift+Enter for a new line');
+  $('t-mine').textContent = T('我的待办', 'My to-dos');
+  $('t-team').textContent = T('本频道团队', 'This channel\u2019s team');
+  $('t-team').title = T('记到这个频道的共享「团队待办」，频道里的人都能看到、认领和勾选', 'Add to this channel\u2019s shared Team to-dos, which everyone here can see, claim and tick');
+  $('lbl-who').textContent = T('指派给', 'Assign to');
+  renderTarget();
   renderOrigin();
   updatePrio();
   updateQuick();
@@ -253,21 +284,88 @@ function renderFiles(msg) {
   box.hidden = false;
 }
 
-// Has this very message been turned into a to-do before?
+// Has this very message been turned into a to-do before (on the chosen list)?
+let dupMine = null;
 async function checkDuplicate() {
   const src = buildSource();
+  $('dup').hidden = true;
   if (!src || !src.seq) return;
-  let raw = null;
-  try { raw = await space.storage.get(STORE_KEY, { scope: 'user' }); } catch (e) { return; }
-  if (!Array.isArray(raw)) return;
-  const hit = raw.find(function (t) {
-    return t && t.source && Number(t.source.seq) === src.seq && String(t.source.room || '') === src.room;
-  });
-  if (!hit) return;
-  $('dup').textContent = hit.done
-    ? T('这条消息之前记过一次，已经完成了。', 'This message was added before and is already done.')
-    : T('这条消息之前已经记成待办了（还没完成）。', 'This message is already on your to-dos (still open).');
+  let hit = null;
+  if (state.target === 'team') {
+    const items = state.teamDoc && Array.isArray(state.teamDoc.items) ? state.teamDoc.items : [];
+    hit = items.find(function (t) { return t && t.source && Number(t.source.seq) === src.seq; }) || null;
+    if (!hit) return;
+    $('dup').textContent = hit.done
+      ? T('这条消息之前记到团队待办过，已经完成了。', 'This message was added to the team list before and is done.')
+      : T('这条消息已经在本频道团队待办里了' + (hit.assignee && hit.assignee.name ? '（负责人 ' + hit.assignee.name + '）' : '（未指派）') + '。', 'This message is already on the team list' + (hit.assignee && hit.assignee.name ? ' (assigned to ' + hit.assignee.name + ').' : ' (unassigned).'));
+  } else {
+    if (dupMine === null) {
+      let raw = null;
+      try { raw = await space.storage.get(STORE_KEY, { scope: 'user' }); } catch (e) { return; }
+      dupMine = Array.isArray(raw) ? raw : [];
+    }
+    hit = dupMine.find(function (t) {
+      return t && t.source && Number(t.source.seq) === src.seq && String(t.source.room || '') === src.room;
+    }) || null;
+    if (!hit) return;
+    $('dup').textContent = hit.done
+      ? T('这条消息之前记过一次，已经完成了。', 'This message was added before and is already done.')
+      : T('这条消息之前已经记成待办了（还没完成）。', 'This message is already on your to-dos (still open).');
+  }
   $('dup').hidden = false;
+}
+
+// The people the channel's team list knows, the message's author and me.
+function fillWho() {
+  const sel = $('who');
+  const keep = sel.value;
+  sel.textContent = '';
+  const me = state.me || {};
+  const msg = state.ctx && state.ctx.message;
+  const author = msg && msg.by && (msg.by.id || msg.by.name) ? { id: String(msg.by.id || ''), name: String(msg.by.name || msg.by.id) } : null;
+  const opts = [['', T('不指派', 'Unassigned')], ['@me', T('我', 'Me') + (me.name ? '（' + me.name + '）' : '')]];
+  const seen = {};
+  if (me.id) seen[me.id] = 1;
+  if (author && author.id && !seen[author.id]) { opts.push([author.id, author.name + T('（发言人）', ' (author)')]); seen[author.id] = 1; state.people[author.id] = author.name; }
+  Object.keys(state.people).filter(function (k) { return !seen[k]; })
+    .sort(function (a, b) { return state.people[a].localeCompare(state.people[b]); })
+    .forEach(function (k) { opts.push([k, state.people[k]]); });
+  opts.forEach(function (o) { const op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); });
+  sel.value = opts.some(function (o) { return o[0] === keep; }) ? keep : '';
+}
+
+function whoValue() {
+  const v = $('who').value;
+  if (!v) return null;
+  if (v === '@me') return 'me';
+  return { id: v, name: state.people[v] || v };
+}
+
+function renderTarget() {
+  const team = state.target === 'team' && canTeam();
+  $('t-mine').setAttribute('aria-checked', team ? 'false' : 'true');
+  $('t-team').setAttribute('aria-checked', team ? 'true' : 'false');
+  document.querySelectorAll('.team-only').forEach(function (el) { el.hidden = !team; });
+  document.querySelectorAll('.mine-only').forEach(function (el) { el.hidden = team; });
+  $('ptitle').textContent = team ? T('记到团队待办', 'Add to team to-dos') : T('记成待办', 'Add to to-dos');
+  $('add').textContent = team ? T('添加到团队', 'Add for the team') : T('添加到待办', 'Add to-do');
+}
+
+async function loadTeamDoc() {
+  if (!canTeam() || state.teamDoc) return;
+  let raw = null;
+  try { raw = await space.storage.get(teamKey(state.ctx.room.id), { scope: 'space' }); } catch (e) { raw = null; }
+  state.teamDoc = raw && typeof raw === 'object' ? raw : { items: [], people: {} };
+  const p = state.teamDoc.people;
+  if (p && typeof p === 'object') Object.keys(p).forEach(function (k) { if (typeof p[k] === 'string' && p[k]) state.people[k] = p[k]; });
+}
+
+async function setTarget(t, remember) {
+  state.target = t === 'team' && canTeam() ? 'team' : 'mine';
+  renderTarget();
+  if (state.target === 'team') { await loadTeamDoc(); fillWho(); }
+  checkDuplicate();
+  if (remember) { try { const p = space.storage.set(PREFS_KEY, { msgTarget: state.target }, { scope: 'user' }); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
 }
 
 async function add() {
@@ -292,14 +390,37 @@ async function add() {
     if (due) args.due = due;
     const src = buildSource();
     if (src) args.source = src;
-    const res = await space.fn('todoAdd', args);
-    if (!res || res.ok !== true) throw new Error((res && res.message) || T('未知错误', 'unknown error'));
-    const t = res.task || {};
-    $('done-text').textContent = T('已加入待办：「' + cut(t.title || title, 40) + '」', 'Added: "' + cut(t.title || title, 48) + '"');
-    const parts = [];
-    if (t.due) parts.push(T('截止 ' + t.due, 'due ' + t.due));
-    if (t.priority === 'high') parts.push(T('重要', 'important'));
-    parts.push(T('在「待办与日程」里查看', 'see it in Task Pad'));
+    let t, parts = [];
+    if (state.target === 'team' && canTeam()) {
+      const c = state.ctx;
+      const targs = {
+        room: { id: String(c.room.id), name: String(c.room.name || '') },
+        title: title, today: args.today, lang: state.zh ? 'zh' : 'en',
+        assignee: whoValue(),
+        me: state.me ? { id: state.me.id, name: state.me.name } : undefined
+      };
+      if (args.due) targs.due = args.due;
+      const msg = c.message || {};
+      if (msg.seq || (msg.by && msg.by.name)) targs.source = { seq: Number(msg.seq) || 0, by: msg.by && msg.by.name ? String(msg.by.name) : '', byId: msg.by && msg.by.id ? String(msg.by.id) : '' };
+      const res = await space.fn('teamAdd', targs);
+      if (res && res.readOnly) throw new Error(T('你是观察者，不能修改团队待办', 'observers cannot change the team list'));
+      if (!res || res.ok !== true) throw new Error((res && res.message) || T('未知错误', 'unknown error'));
+      t = res.item || {};
+      state.teamDoc = { items: Array.isArray(res.items) ? res.items : [], people: {} };
+      $('done-text').textContent = T('已加入本频道团队待办：「' + cut(t.title || title, 34) + '」', 'Added to the team list: "' + cut(t.title || title, 40) + '"');
+      if (t.assignee && t.assignee.name) parts.push(T('负责人 ' + t.assignee.name, 'assigned to ' + t.assignee.name));
+      else parts.push(T('未指派', 'unassigned'));
+      if (t.due) parts.push(T('截止 ' + t.due, 'due ' + t.due));
+      parts.push(T('在频道顶部「团队待办」里查看', 'see it under Team to-dos at the top of the channel'));
+    } else {
+      const res = await space.fn('todoAdd', args);
+      if (!res || res.ok !== true) throw new Error((res && res.message) || T('未知错误', 'unknown error'));
+      t = res.task || {};
+      $('done-text').textContent = T('已加入待办：「' + cut(t.title || title, 40) + '」', 'Added: "' + cut(t.title || title, 48) + '"');
+      if (t.due) parts.push(T('截止 ' + t.due, 'due ' + t.due));
+      if (t.priority === 'high') parts.push(T('重要', 'important'));
+      parts.push(T('在「待办与日程」里查看', 'see it in Task Pad'));
+    }
     $('done-sub').textContent = parts.join(' · ');
     $('form').hidden = true;
     $('dup').hidden = true;
@@ -328,6 +449,16 @@ function resetForm() {
 
 function wire() {
   $('add').addEventListener('click', add);
+  $('seg').addEventListener('click', function (e) {
+    const b = e.target.closest('[data-t]');
+    if (b) setTarget(b.dataset.t, true);
+  });
+  $('seg').addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      setTarget(state.target === 'team' ? 'mine' : 'team', true).then(function () { $(state.target === 'team' ? 't-team' : 't-mine').focus(); });
+    }
+  });
   $('again').addEventListener('click', resetForm);
   $('prio').addEventListener('click', function () { state.prio = state.prio ? 0 : 1; updatePrio(); });
   document.querySelectorAll('.qbtn[data-q]').forEach(function (b) {
@@ -380,12 +511,18 @@ function boot() {
     }
     renderOrigin();
     updateCounter();
+    if (canTeam() && !state.readOnly) {
+      $('seg').hidden = false;
+      let pref = null;
+      try { pref = await space.storage.get(PREFS_KEY, { scope: 'user' }); } catch (e) { pref = null; }
+      await setTarget(pref && pref.msgTarget === 'team' ? 'team' : 'mine', false);
+    }
     if (!state.readOnly) {
       const ta = $('text');
       ta.focus();
       try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {}
     }
-    checkDuplicate();
+    if (!canTeam() || state.readOnly) checkDuplicate();
   })().catch(function () {});
 }
 

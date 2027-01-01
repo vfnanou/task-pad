@@ -18,6 +18,7 @@
     --tp-danger: #e5484d;
     --tp-warn: #f59e0b;
     --tp-soon: #ca8a04;
+    --tp-ok: #16a34a;
     --tp-hover: color-mix(in srgb, var(--tp-fg) 5%, transparent);
     --tp-ring: color-mix(in srgb, var(--tp-primary) 50%, transparent);
   }
@@ -33,6 +34,7 @@
       --tp-danger: #f87171;
       --tp-warn: #fbbf24;
       --tp-soon: #facc15;
+      --tp-ok: #4ade80;
     }
   }
   * { box-sizing: border-box; }
@@ -119,6 +121,7 @@
   .chip.active { background: var(--tp-primary); border-color: var(--tp-primary); color: var(--tp-on-primary); }
   .chip.active .n { background: color-mix(in srgb, #fff 25%, transparent); color: inherit; }
   .filters .spacer { flex: 1; }
+  .chip[hidden] { display: none; }
 
   #list-wrap { flex: 1; min-height: 0; overflow: auto; padding: 0 14px 70px; }
   .group { margin-bottom: 12px; }
@@ -216,7 +219,54 @@
   .undo[hidden] { display: none; }
   #undo-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  body.ro .addbar, body.ro .tact, body.ro .gact { display: none !important; }
+  /* repeating + subtasks (0.3.0) */
+  .tchip.rep { color: var(--tp-primary); border-color: color-mix(in srgb, var(--tp-primary) 40%, transparent); background: color-mix(in srgb, var(--tp-primary) 8%, transparent); }
+  .tchip.team { color: var(--tp-fg); }
+  button.tchip { appearance: none; cursor: pointer; font: inherit; font-size: 11px; }
+  button.tchip:hover { border-color: var(--tp-muted); color: var(--tp-fg); }
+  .tchip.subs.full { color: var(--tp-ok, #16a34a); border-color: color-mix(in srgb, #16a34a 40%, transparent); }
+  .tchip.subs[aria-expanded="true"] { border-color: var(--tp-primary); color: var(--tp-fg); }
+  .pbar { display: inline-block; vertical-align: middle; width: 26px; height: 4px; border-radius: 2px; background: var(--tp-hover); margin-left: 4px; overflow: hidden; }
+  .pbar i { display: block; height: 100%; background: var(--tp-primary); border-radius: 2px; }
+  .subs-box { margin: 6px 0 2px; padding: 4px 0 2px 2px; border-left: 2px solid color-mix(in srgb, var(--tp-primary) 35%, transparent); }
+  .subs-box ul { list-style: none; margin: 0; padding: 0; }
+  .sub { display: flex; align-items: center; gap: 7px; padding: 2px 4px 2px 8px; border-radius: 5px; }
+  .sub:hover, .sub:focus-within { background: var(--tp-hover); }
+  .scheck { position: relative; flex: none; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--tp-muted); background: transparent; padding: 0; cursor: pointer; }
+  .scheck:hover { border-color: var(--tp-primary); }
+  .sub.is-done .scheck { background: var(--tp-primary); border-color: var(--tp-primary); }
+  .sub.is-done .scheck::after { content: ''; position: absolute; left: 3.5px; top: 0.5px; width: 3px; height: 7px; border: solid var(--tp-on-primary); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  .stitle { flex: 1; min-width: 0; font-size: 12.5px; overflow-wrap: anywhere; }
+  .sub.is-done .stitle { text-decoration: line-through; color: var(--tp-muted); }
+  .sdel { appearance: none; border: 0; background: transparent; color: var(--tp-muted); cursor: pointer; font-size: 13px; line-height: 1; padding: 2px 4px; border-radius: 4px; opacity: 0; }
+  .sub:hover .sdel, .sub:focus-within .sdel { opacity: 1; }
+  .sdel:hover { color: var(--tp-danger); }
+  @media (hover: none) { .sdel { opacity: 1; } }
+  .sub-add { display: flex; gap: 6px; padding: 4px 4px 2px 8px; }
+  .sub-add .field { flex: 1; min-width: 0; padding: 4px 8px; font-size: 12.5px; }
+  .repeat-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .repeat-row[hidden] { display: none; }
+  .addbar + .repeat-row { padding: 0 14px 6px; }
+  .repeat-row .lbl { font-size: 12px; color: var(--tp-muted); }
+  .repeat-row select.field, .repeat-row input.field { font-size: 12.5px; padding: 4px 6px; }
+  .repeat-row input.num { width: 56px; }
+  .wdays { display: inline-flex; gap: 2px; }
+  .wday { appearance: none; width: 24px; height: 24px; border-radius: 50%; font-size: 11.5px; border: 1px solid var(--tp-border); background: transparent; color: var(--tp-muted); cursor: pointer; padding: 0; }
+  .wday[aria-pressed="true"] { background: var(--tp-primary); border-color: var(--tp-primary); color: var(--tp-on-primary); }
+  .icon-btn.rep-btn { font-size: 15px; }
+  .icon-btn.rep-btn:hover, .icon-btn.rep-btn.on { color: var(--tp-primary); }
+  .edit-row .repeat-row { flex: 1 1 auto; min-width: 0; }
+  .edit-btns { display: flex; gap: 6px; margin-left: auto; }
+  /* the less used row actions only take room while the row is hovered / focused */
+  @media (hover: hover) { li.task:not(:hover):not(:focus-within) .tact.subs, li.task:not(:hover):not(:focus-within) .tact.skip { display: none; } }
+  .cal-chip.is-ghost { background: transparent; border: 1px dashed color-mix(in srgb, var(--tp-primary) 45%, transparent); color: var(--tp-muted); }
+  .cal-dot.ghost { background: transparent; border: 1px solid var(--tp-primary); }
+  li.task.ghost { opacity: .7; }
+  li.task.ghost .tcheck { border-style: dashed; pointer-events: none; }
+  .team-row .tcheck { border-radius: 50%; }
+
+  body.ro .addbar, body.ro .tact, body.ro .gact, body.ro .sdel, body.ro .sub-add, body.ro .repeat-row { display: none !important; }
+  body.ro .scheck { pointer-events: none; }
   body.ro .tcheck { pointer-events: none; }
   body.ro .tmain { cursor: default; }
 
@@ -258,9 +308,11 @@
         <input id="new-due" class="field" type="date">
         <button type="button" class="qbtn" id="due-today"></button>
         <button type="button" class="qbtn" id="due-tomorrow"></button>
+        <button type="button" class="icon-btn rep-btn" id="new-rep" aria-pressed="false" aria-controls="new-repeat">↻</button>
         <button type="button" class="icon-btn" id="new-prio" title=""></button>
         <button type="button" class="btn primary" id="btn-add"></button>
       </div>
+      <div class="repeat-row" id="new-repeat" hidden></div>
       <div class="filters" id="filters" role="toolbar">
         <button type="button" class="chip" data-f="all"><span class="l"></span><span class="n"></span></button>
         <button type="button" class="chip" data-f="today"><span class="l"></span><span class="n"></span></button>
@@ -268,6 +320,7 @@
         <button type="button" class="chip" data-f="overdue"><span class="l"></span><span class="n"></span></button>
         <button type="button" class="chip" data-f="undated"><span class="l"></span><span class="n"></span></button>
         <button type="button" class="chip" data-f="done"><span class="l"></span><span class="n"></span></button>
+        <button type="button" class="chip" data-f="team" hidden><span class="l"></span><span class="n"></span></button>
       </div>
       <div id="list-wrap"></div>
     </section>
@@ -366,7 +419,82 @@ const CORE = (function () {
       };
       if (s.room || s.by) t.source = s;
     }
+    const rep = cleanRepeat(raw.repeat);
+    if (rep) t.repeat = rep;
+    if (Array.isArray(raw.subs)) {
+      const subs = [];
+      for (const x of raw.subs) {
+        if (!x || typeof x !== 'object') continue;
+        const st = String(x.title == null ? '' : x.title).replace(/\s+/g, ' ').trim();
+        if (!st || !x.id) continue;
+        subs.push({ id: String(x.id), title: st.slice(0, 200), done: !!x.done });
+        if (subs.length >= 50) break;
+      }
+      if (subs.length) t.subs = subs;
+    }
+    if (t.done && typeof raw.next === 'string') t.next = raw.next;
     return t;
+  }
+
+  /* Repeating tasks: same rules as functions.js (the function decides; the
+   * page only labels them and previews the coming occurrences). */
+  function isoDay(s) { const d = parseDate(s); return ((d.getDay() + 6) % 7) + 1; }
+  function daysIn(y, m0) { return new Date(y, m0 + 1, 0).getDate(); }
+  function cleanRepeat(r) {
+    if (!r || typeof r !== 'object') return null;
+    if (r.k === 'daily' || r.k === 'weekdays') return { k: r.k };
+    if (r.k === 'weekly' && Array.isArray(r.d)) {
+      const d = r.d.map(Number).filter(function (n, i, a) { return n >= 1 && n <= 7 && a.indexOf(n) === i; }).sort();
+      return d.length ? { k: 'weekly', d: d } : null;
+    }
+    const n = Math.floor(Number(r.n));
+    if (r.k === 'monthly' && n >= 1 && n <= 31) return { k: 'monthly', n: n };
+    if (r.k === 'interval' && n >= 2 && n <= 365) return { k: 'interval', n: n };
+    return null;
+  }
+  function matchesRepeat(r, s) {
+    if (r.k === 'daily') return true;
+    if (r.k === 'weekdays') return isoDay(s) <= 5;
+    if (r.k === 'weekly') return r.d.indexOf(isoDay(s)) >= 0;
+    if (r.k === 'monthly') { const d = parseDate(s); return d.getDate() === Math.min(r.n, daysIn(d.getFullYear(), d.getMonth())); }
+    return false;
+  }
+  function nextAfter(r, anchor, after) {
+    if (r.k === 'interval') {
+      const gap = dayDiff(anchor, after);
+      return addDays(anchor, (gap < 0 ? 1 : Math.floor(gap / r.n) + 1) * r.n);
+    }
+    if (r.k === 'monthly') {
+      const d = parseDate(after);
+      let y = d.getFullYear(), m = d.getMonth();
+      const inThis = Math.min(r.n, daysIn(y, m));
+      if (inThis > d.getDate()) return fmtDate(new Date(y, m, inThis));
+      m++; if (m > 11) { m = 0; y++; }
+      return fmtDate(new Date(y, m, Math.min(r.n, daysIn(y, m))));
+    }
+    let c = addDays(after, 1);
+    for (let i = 0; i < 8 && !matchesRepeat(r, c); i++) c = addDays(c, 1);
+    return c;
+  }
+  // Coming occurrences of an open repeating task after its due day, up to `until`.
+  function upcoming(t, until, max) {
+    const out = [];
+    if (!t.repeat || t.done || !t.due) return out;
+    let c = t.due;
+    for (let i = 0; i < (max || 62); i++) {
+      c = nextAfter(t.repeat, t.due, c);
+      if (c > until) break;
+      out.push(c);
+    }
+    return out;
+  }
+  function repeatCode(r) {
+    if (!r) return '';
+    const K = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    if (r.k === 'weekly') return 'weekly:' + r.d.map(function (n) { return K[n - 1]; }).join(',');
+    if (r.k === 'monthly') return 'monthly:' + r.n;
+    if (r.k === 'interval') return 'every:' + r.n;
+    return r.k;
   }
   function loadTasks(rawArr) {
     if (!Array.isArray(rawArr)) return [];
@@ -496,7 +624,8 @@ const CORE = (function () {
     newId: newId, cut: cut, normTask: normTask, loadTasks: loadTasks,
     dueState: dueState, counts: counts, cmpOpen: cmpOpen, sortDone: sortDone,
     groupOpen: groupOpen, filterOpen: filterOpen, tasksByDay: tasksByDay,
-    monthGrid: monthGrid, matchesFilter: matchesFilter
+    monthGrid: monthGrid, matchesFilter: matchesFilter,
+    isoDay: isoDay, cleanRepeat: cleanRepeat, nextAfter: nextAfter, upcoming: upcoming, repeatCode: repeatCode
   };
 })();
 
@@ -525,8 +654,27 @@ const state = {
   flashId: '',
   undoTimer: 0,
   syncTimer: 0,
-  syncing: false
+  syncing: false,
+  newRep: null,        // repeat of the task being added ({ k, d?, n? } | null)
+  expanded: {},        // task id → its subtask checklist is open
+  team: [],            // team to-dos assigned to me (every channel)
+  teamTimer: 0,
+  me: null
 };
+
+const WD_SHORT_ZH = ['一', '二', '三', '四', '五', '六', '日'];
+const WD_SHORT_EN = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const WD_LONG_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function repeatLabel(r) {
+  if (!r) return '';
+  if (r.k === 'daily' || (r.k === 'weekly' && r.d.length === 7)) return T('每天', 'Daily');
+  if (r.k === 'weekdays') return T('工作日', 'Weekdays');
+  if (r.k === 'weekly') return T('每周' + r.d.map(function (n) { return WD_SHORT_ZH[n - 1]; }).join('、'), 'Weekly ' + r.d.map(function (n) { return WD_LONG_EN[n - 1]; }).join(', '));
+  if (r.k === 'monthly') return T('每月 ' + r.n + ' 日', 'Monthly on day ' + r.n);
+  if (r.k === 'interval') return T('每 ' + r.n + ' 天', 'Every ' + r.n + ' days');
+  return '';
+}
 
 function $(id) { return document.getElementById(id); }
 function T(zhText, enText) { return state.zh ? zhText : enText; }
@@ -604,13 +752,16 @@ async function addFromBar() {
   const res = await callFn('todoAdd', {
     title: title,
     due: dueVal || undefined,
-    priority: state.newPrio ? 'high' : 'normal'
+    priority: state.newPrio ? 'high' : 'normal',
+    repeat: state.newRep ? CORE.repeatCode(state.newRep) : undefined
   });
   $('btn-add').disabled = false;
   if (res && res.ok) {
     inp.value = '';
     $('new-due').value = '';
     state.newPrio = 0;
+    state.newRep = null;
+    renderNewRepeat();
     updatePrioButtons();
     if (state.filter !== 'all' && (!res.task || !CORE.matchesFilter(taskFromPublic(res.task), state.filter, state.today))) state.filter = 'all';
     state.flashId = res.task ? res.task.id : '';
@@ -689,7 +840,7 @@ function startEdit(id) {
   if (state.readOnly) return;
   const t = state.tasks.find(function (x) { return x.id === id; });
   if (!t) return;
-  state.edit = { id: id, text: t.title, due: t.due || '', prio: t.prio };
+  state.edit = { id: id, text: t.title, due: t.due || '', prio: t.prio, repeat: t.repeat ? JSON.parse(JSON.stringify(t.repeat)) : null };
   render();
   const inp = document.querySelector('.edit-row .edit-text');
   if (inp) { inp.focus(); inp.select(); }
@@ -708,9 +859,91 @@ async function saveEdit() {
   const text = (ed.text || '').trim();
   if (!text) { toast(T('标题不能为空', 'Title cannot be empty')); return; }
   state.edit = null;
-  await callFn('todoUpdate', { id: ed.id, title: text, due: ed.due || null, priority: ed.prio ? 'high' : 'normal' });
+  await callFn('todoUpdate', {
+    id: ed.id, title: text, due: ed.due || null, priority: ed.prio ? 'high' : 'normal',
+    repeat: ed.repeat ? CORE.repeatCode(ed.repeat) : 'none'
+  });
   await refresh();
   focusRow(ed.id);
+}
+
+// Tick / untick; a repeating task's next occurrence is announced and flashed.
+async function toggleTask(id) {
+  const task = state.tasks.find(function (t) { return t.id === id; });
+  if (!task) return;
+  const res = await callFn('todoUpdate', { id: id, done: !task.done });
+  if (res && res.ok && res.next) {
+    toast(T('已完成。下一次：', 'Done. Next: ') + shortDate(res.next.due) + T('（' + dayRel(res.next.due) + '）', ' (' + dayRel(res.next.due) + ')'));
+    state.flashId = res.next.id;
+    clearFlashLater(res.next.id);
+  } else if (res && res.ok && res.dropped) {
+    toast(T('已恢复，撤掉了自动生成的下一次', 'Reopened; the next occurrence it had added was taken away'));
+  }
+  await refresh();
+  focusRow(id);
+}
+
+async function skipTask(id) {
+  const res = await callFn('todoUpdate', { id: id, skip: true });
+  if (res && res.ok && res.task) {
+    toast(T('已跳过本次，改到 ', 'Skipped; now due ') + shortDate(res.task.due));
+    state.flashId = id;
+    clearFlashLater(id);
+  }
+  await refresh();
+}
+
+async function subOp(id, op, extra) {
+  const res = await callFn('todoUpdate', { id: id, sub: Object.assign({ op: op }, extra || {}) });
+  await refresh();
+  return res;
+}
+
+function toggleExpand(id) {
+  if (state.expanded[id]) delete state.expanded[id];
+  else state.expanded[id] = true;
+  render();
+  if (state.expanded[id] && !state.readOnly) {
+    const inp = document.querySelector('li.task[data-id="' + id + '"] .sub-add .field');
+    const t = state.tasks.find(function (x) { return x.id === id; });
+    if (inp && t && !(t.subs && t.subs.length)) inp.focus();
+  }
+}
+
+async function addSub(id, inp) {
+  const title = inp.value.replace(/\s+/g, ' ').trim();
+  if (!title) return;
+  inp.value = '';
+  const res = await subOp(id, 'add', { title: title });
+  const again = document.querySelector('li.task[data-id="' + id + '"] .sub-add .field');
+  if (again) again.focus();
+  if (!res || !res.ok) again && (again.value = title);
+}
+
+/* Team to-dos assigned to me, from every channel's shared list. */
+async function loadTeam() {
+  let res = null;
+  try { res = await space.fn('teamMine', { today: state.today }); } catch (e) { res = null; }
+  if (!res || !res.ok || !Array.isArray(res.items)) return;
+  state.team = res.items;
+  if (!state.team.length && state.filter === 'team') state.filter = 'all';
+  if (state.view === 'list') renderList();
+}
+function loadTeamSoon() { clearTimeout(state.teamTimer); state.teamTimer = setTimeout(loadTeam, 1200); }
+
+async function toggleTeam(roomId, itemId) {
+  const it = state.team.find(function (x) { return x.id === itemId && x.room && x.room.id === roomId; });
+  if (!it) return;
+  try {
+    const res = await space.fn('teamUpdate', { room: it.room, id: itemId, done: !it.done, today: state.today, lang: state.zh ? 'zh' : 'en' });
+    if (res && res.readOnly) toast(T('你是观察者，不能修改团队待办', 'Observers cannot change team to-dos'));
+    else if (res && res.ok) {
+      it.done = !it.done;
+      renderList();
+      if (it.done) toast(T('已在 #' + (it.room.name || it.room.id) + ' 标记完成', 'Marked done in #' + (it.room.name || it.room.id)));
+    } else if (res && res.message) toast(res.message);
+  } catch (e) { toast(T('操作失败：', 'Action failed: ') + (e && e.message ? e.message : String(e))); }
+  loadTeamSoon();
 }
 
 function focusRow(id) {
@@ -830,6 +1063,160 @@ function actBtn(cls, act, text, title) {
   return b;
 }
 
+/* A small repeat picker: kind + weekdays / day of month / every N days.
+ * `get()` / `set(rep)` read and write the repeat it edits; `dueFor()` gives the
+ * date whose weekday / day seeds a new weekly / monthly choice. */
+function buildRepeatEditor(box, get, set, dueFor) {
+  box.textContent = '';
+  const rep = get();
+  const lbl = document.createElement('span');
+  lbl.className = 'lbl';
+  lbl.textContent = T('重复', 'Repeat');
+  box.appendChild(lbl);
+  const sel = document.createElement('select');
+  sel.className = 'field rep-kind';
+  sel.setAttribute('aria-label', T('重复方式', 'How it repeats'));
+  [['', T('不重复', 'Does not repeat')], ['daily', T('每天', 'Daily')], ['weekdays', T('工作日（周一至周五）', 'Weekdays (Mon–Fri)')],
+    ['weekly', T('每周…', 'Weekly on…')], ['monthly', T('每月…', 'Monthly on…')], ['interval', T('每隔几天', 'Every N days')]]
+    .forEach(function (o) { const op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); });
+  sel.value = rep ? rep.k : '';
+  box.appendChild(sel);
+  const seedDate = function () { return dueFor() || state.today; };
+  sel.addEventListener('change', function () {
+    const k = sel.value;
+    let r = null;
+    if (k === 'daily' || k === 'weekdays') r = { k: k };
+    else if (k === 'weekly') r = { k: 'weekly', d: [CORE.isoDay(seedDate())] };
+    else if (k === 'monthly') r = { k: 'monthly', n: Number(seedDate().slice(8, 10)) };
+    else if (k === 'interval') r = { k: 'interval', n: 2 };
+    set(r);
+    buildRepeatEditor(box, get, set, dueFor);
+    const again = box.querySelector('.rep-kind');
+    if (again) again.focus();
+  });
+  if (rep && rep.k === 'weekly') {
+    const wd = document.createElement('span');
+    wd.className = 'wdays';
+    wd.setAttribute('role', 'group');
+    wd.setAttribute('aria-label', T('每周哪几天', 'Which weekdays'));
+    for (let n = 1; n <= 7; n++) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'wday';
+      b.textContent = state.zh ? WD_SHORT_ZH[n - 1] : WD_SHORT_EN[n - 1];
+      b.title = state.zh ? '周' + WD_SHORT_ZH[n - 1] : WD_LONG_EN[n - 1];
+      b.setAttribute('aria-pressed', rep.d.indexOf(n) >= 0 ? 'true' : 'false');
+      b.addEventListener('click', function () {
+        const cur = get();
+        if (!cur || cur.k !== 'weekly') return;
+        const i = cur.d.indexOf(n);
+        if (i >= 0) { if (cur.d.length > 1) cur.d.splice(i, 1); }
+        else { cur.d.push(n); cur.d.sort(); }
+        set(cur);
+        b.setAttribute('aria-pressed', cur.d.indexOf(n) >= 0 ? 'true' : 'false');
+      });
+      wd.appendChild(b);
+    }
+    box.appendChild(wd);
+  } else if (rep && (rep.k === 'monthly' || rep.k === 'interval')) {
+    const monthly = rep.k === 'monthly';
+    const pre = document.createElement('span');
+    pre.className = 'lbl';
+    pre.textContent = monthly ? T('第', 'day') : T('每', 'every');
+    const num = document.createElement('input');
+    num.type = 'number';
+    num.className = 'field num';
+    num.min = monthly ? '1' : '2';
+    num.max = monthly ? '31' : '365';
+    num.value = String(rep.n);
+    num.setAttribute('aria-label', monthly ? T('每月几号', 'Day of the month') : T('间隔天数', 'Days between'));
+    const post = document.createElement('span');
+    post.className = 'lbl';
+    post.textContent = monthly ? T('日', '') : T('天', 'days');
+    if (monthly) num.title = T('29–31 日在较短的月份落在当月最后一天', 'Days 29–31 fall on the last day of shorter months');
+    num.addEventListener('input', function () {
+      const cur = get();
+      if (!cur) return;
+      const v = Math.floor(Number(num.value));
+      const lo = monthly ? 1 : 2, hi = monthly ? 31 : 365;
+      if (v >= lo && v <= hi) { cur.n = v; set(cur); }
+    });
+    num.addEventListener('blur', function () { const cur = get(); if (cur) num.value = String(cur.n); });
+    box.appendChild(pre); box.appendChild(num); box.appendChild(post);
+  }
+  if (typeof box.__after === 'function') box.__after();
+}
+
+function renderNewRepeat() {
+  const btn = $('new-rep');
+  const on = !!state.newRep;
+  btn.classList.toggle('on', on);
+  btn.title = on ? T('重复：', 'Repeats: ') + repeatLabel(state.newRep) : T('设为重复任务', 'Make it repeat');
+  const box = $('new-repeat');
+  if (box.hidden) return;
+  const hint = function () {
+    let h = box.querySelector('.rep-hint');
+    if (!h) { h = document.createElement('span'); h.className = 'lbl rep-hint'; box.appendChild(h); }
+    const r = state.newRep;
+    const due = $('new-due').value;
+    if (!r) { h.textContent = ''; return; }
+    const first = due || (r.k === 'interval' ? state.today : (CORE.nextAfter(r, state.today, CORE.addDays(state.today, -1))));
+    h.textContent = T('首次：', 'first: ') + shortDate(first) + (first === state.today ? T('（今天）', ' (today)') : '');
+  };
+  box.__after = hint;
+  buildRepeatEditor(box, function () { return state.newRep; }, function (r) {
+    state.newRep = r;
+    btn.classList.toggle('on', !!r);
+    btn.setAttribute('aria-pressed', r ? 'true' : 'false');
+    btn.title = r ? T('重复：', 'Repeats: ') + repeatLabel(r) : T('设为重复任务', 'Make it repeat');
+    hint();
+  }, function () { return $('new-due').value; });
+}
+
+function buildSubsBox(t) {
+  const box = document.createElement('div');
+  box.className = 'subs-box';
+  const ul = document.createElement('ul');
+  (t.subs || []).forEach(function (sb) {
+    const li = document.createElement('li');
+    li.className = 'sub' + (sb.done ? ' is-done' : '');
+    li.dataset.sub = sb.id;
+    const c = document.createElement('button');
+    c.type = 'button';
+    c.className = 'scheck';
+    c.dataset.act = 'sub-toggle';
+    c.setAttribute('role', 'checkbox');
+    c.setAttribute('aria-checked', sb.done ? 'true' : 'false');
+    c.setAttribute('aria-label', sb.title);
+    const tt = document.createElement('span');
+    tt.className = 'stitle';
+    tt.textContent = sb.title;
+    const d = document.createElement('button');
+    d.type = 'button';
+    d.className = 'sdel';
+    d.dataset.act = 'sub-del';
+    d.textContent = '×';
+    d.title = T('删除这一步', 'Remove this step');
+    d.setAttribute('aria-label', d.title);
+    li.appendChild(c); li.appendChild(tt); li.appendChild(d);
+    ul.appendChild(li);
+  });
+  box.appendChild(ul);
+  if (!t.done) {
+    const add = document.createElement('div');
+    add.className = 'sub-add';
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'field';
+    inp.maxLength = 200;
+    inp.placeholder = (t.subs && t.subs.length) ? T('再加一步，回车…', 'Another step, Enter…') : T('拆成几步：写一步，回车…', 'Add a step, Enter…');
+    inp.setAttribute('aria-label', T('添加子任务', 'Add a subtask'));
+    add.appendChild(inp);
+    box.appendChild(add);
+  }
+  return box;
+}
+
 function buildTaskRow(t) {
   const li = document.createElement('li');
   li.className = 'task';
@@ -866,7 +1253,35 @@ function buildTaskRow(t) {
     s.title = s.textContent;
     meta.appendChild(s);
   }
+  if (t.repeat) {
+    const r = document.createElement('span');
+    r.className = 'tchip rep';
+    r.textContent = '↻ ' + repeatLabel(t.repeat);
+    r.title = t.done
+      ? T('重复任务：这一次已完成', 'Repeating: this occurrence is done')
+      : T('重复任务：完成后会自动生成下一次', 'Repeating: finishing it adds the next one');
+    meta.insertBefore(r, chip ? chip.nextSibling : meta.firstChild);
+  }
+  const open = !!state.expanded[t.id];
+  if (t.subs && t.subs.length) {
+    const doneN = t.subs.filter(function (x) { return x.done; }).length;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tchip subs' + (doneN === t.subs.length ? ' full' : '');
+    b.dataset.act = 'expand';
+    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    b.title = open ? T('收起子任务', 'Hide subtasks') : T('展开子任务', 'Show subtasks');
+    b.textContent = '☑ ' + doneN + '/' + t.subs.length;
+    const bar = document.createElement('span');
+    bar.className = 'pbar';
+    const fill = document.createElement('i');
+    fill.style.width = Math.round(100 * doneN / t.subs.length) + '%';
+    bar.appendChild(fill);
+    b.appendChild(bar);
+    meta.appendChild(b);
+  }
   if (meta.childNodes.length) main.appendChild(meta);
+  if (open) main.appendChild(buildSubsBox(t));
   li.appendChild(main);
 
   const acts = document.createElement('div');
@@ -875,6 +1290,8 @@ function buildTaskRow(t) {
     t.prio === 1 ? T('取消重要', 'Not important') : T('标为重要', 'Mark important'));
   star.setAttribute('aria-pressed', t.prio === 1 ? 'true' : 'false');
   acts.appendChild(star);
+  if (!t.done && !(t.subs && t.subs.length)) acts.appendChild(actBtn('subs', 'expand', '☰', open ? T('收起子任务', 'Hide subtasks') : T('拆成子任务', 'Add subtasks')));
+  if (!t.done && t.repeat) acts.appendChild(actBtn('skip', 'skip', '⤼', T('跳过本次（改到下一次）', 'Skip this one (move to the next)')));
   if (!t.done) acts.appendChild(actBtn('edit', 'edit', '✎', T('编辑', 'Edit')));
   acts.appendChild(actBtn('del', 'del', '×', T('删除', 'Delete')));
   li.appendChild(acts);
@@ -914,8 +1331,58 @@ function buildEditRow(t) {
   li.appendChild(txt);
   li.appendChild(due);
   li.appendChild(prio);
-  li.appendChild(save);
-  li.appendChild(cancel);
+  const rbox = document.createElement('div');
+  rbox.className = 'repeat-row';
+  buildRepeatEditor(rbox, function () { return state.edit ? state.edit.repeat : null; },
+    function (r) { if (state.edit) state.edit.repeat = r; },
+    function () { return state.edit ? state.edit.due : ''; });
+  li.appendChild(rbox);
+  const btns = document.createElement('div');
+  btns.className = 'edit-btns';
+  btns.appendChild(save);
+  btns.appendChild(cancel);
+  li.appendChild(btns);
+  return li;
+}
+
+function buildTeamRow(it) {
+  const li = document.createElement('li');
+  li.className = 'task team-row' + (it.done ? ' is-done' : '');
+  li.dataset.teamId = it.id;
+  li.dataset.room = it.room.id;
+  const chk = document.createElement('button');
+  chk.type = 'button';
+  chk.className = 'tcheck';
+  chk.dataset.act = 'team-toggle';
+  chk.setAttribute('role', 'checkbox');
+  chk.setAttribute('aria-checked', it.done ? 'true' : 'false');
+  chk.setAttribute('aria-label', it.title);
+  chk.title = it.done ? T('标记为未完成', 'Mark as not done') : T('标记为完成（频道里的人都会看到）', 'Mark as done (the channel sees it)');
+  li.appendChild(chk);
+  const main = document.createElement('div');
+  main.className = 'tmain';
+  main.style.cursor = 'default';
+  const tt = document.createElement('div');
+  tt.className = 'ttitle';
+  tt.textContent = it.title;
+  main.appendChild(tt);
+  const meta = document.createElement('div');
+  meta.className = 'tmeta';
+  const rc = document.createElement('span');
+  rc.className = 'tchip team';
+  rc.textContent = '#' + (it.room.name || it.room.id);
+  rc.title = T('来自这个频道的团队待办', 'From this channel\u2019s team to-dos');
+  meta.appendChild(rc);
+  const chip = it.done ? null : dueChip(it);
+  if (chip) meta.appendChild(chip);
+  if (it.by && it.by.name) {
+    const b = document.createElement('span');
+    b.className = 'tchip';
+    b.textContent = T(it.by.name + ' 添加', 'by ' + it.by.name);
+    meta.appendChild(b);
+  }
+  main.appendChild(meta);
+  li.appendChild(main);
   return li;
 }
 
@@ -959,7 +1426,8 @@ const GROUP_LABELS = {
   tomorrow: ['明天', 'Tomorrow'],
   future: ['以后', 'Later'],
   none: ['无日期', 'No date'],
-  done: ['已完成', 'Done']
+  done: ['已完成', 'Done'],
+  team: ['团队 · 指派给我', 'Team · assigned to me']
 };
 function groupLabel(key) { const l = GROUP_LABELS[key] || [key, key]; return T(l[0], l[1]); }
 
@@ -975,6 +1443,7 @@ function filterCounts() {
     else if (s === 'overdue') c.overdue++;
     else if (s === 'none') c.undated++;
   }
+  c.team = state.team.filter(function (x) { return !x.done; }).length;
   return c;
 }
 
@@ -986,6 +1455,10 @@ function renderFilters() {
     chip.setAttribute('aria-pressed', f === state.filter ? 'true' : 'false');
     chip.classList.toggle('alert', f === 'overdue' && c.overdue > 0);
     chip.querySelector('.n').textContent = c[f] ? String(c[f]) : '';
+    if (f === 'team') {
+      chip.hidden = !state.team.length && state.filter !== 'team';
+      chip.classList.toggle('alert', state.team.some(function (x) { return !x.done && CORE.dueState(x, state.today) === 'overdue'; }));
+    }
   });
 }
 
@@ -997,6 +1470,36 @@ function renderList() {
   const today = state.today;
   const open = state.tasks.filter(function (t) { return !t.done; });
   const done = state.tasks.filter(function (t) { return t.done; });
+
+  if (state.filter === 'team') {
+    const items = state.team.slice().sort(function (a, b) {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      return CORE.cmpOpen(a, b, today);
+    });
+    if (!items.length) {
+      wrap.appendChild(emptyBox('👥', T('没有指派给你的团队待办', 'No team to-dos assigned to you'),
+        T('在频道顶部打开「团队待办」，认领或被指派后会出现在这里。', 'Open Team to-dos at the top of a channel; what you claim or get assigned shows up here.'),
+        { act: 'show-all', label: T('查看全部', 'Show all') }));
+      return;
+    }
+    const box = document.createElement('div');
+    box.className = 'group';
+    const head = document.createElement('div');
+    head.className = 'group-head';
+    const name = document.createElement('span');
+    name.textContent = groupLabel('team');
+    const n = document.createElement('span');
+    n.className = 'gcount';
+    n.textContent = String(items.filter(function (x) { return !x.done; }).length);
+    head.appendChild(name); head.appendChild(n);
+    const ul = document.createElement('ul');
+    ul.className = 'tasks';
+    items.forEach(function (it) { ul.appendChild(buildTeamRow(it)); });
+    box.appendChild(head); box.appendChild(ul);
+    wrap.appendChild(box);
+    wrap.scrollTop = keepScroll;
+    return;
+  }
 
   if (!state.tasks.length) {
     wrap.appendChild(emptyBox('✓', T('还没有待办', 'No to-dos yet'),
@@ -1094,6 +1597,7 @@ function renderCal() {
   grid.appendChild(head);
 
   const byDay = CORE.tasksByDay(state.tasks);
+  const ghosts = ghostsByDay();
   let monthOpen = 0;
   for (const week of CORE.monthGrid(state.calY, state.calM)) {
     const row = document.createElement('div');
@@ -1115,9 +1619,11 @@ function renderCal() {
       else if (date < state.today) cell.classList.add('past');
       if (date === state.selDay) cell.classList.add('sel');
       const dayTasks = byDay.get(date) || [];
+      const dayGhosts = ghosts.get(date) || [];
       const openN = dayTasks.filter(function (t) { return !t.done; }).length;
       monthOpen += openN;
-      cell.setAttribute('aria-label', dayTitle(date) + (dayTasks.length ? T('，' + openN + ' 件未完成', ', ' + openN + ' open') : ''));
+      cell.setAttribute('aria-label', dayTitle(date) + (dayTasks.length ? T('，' + openN + ' 件未完成', ', ' + openN + ' open') : '') +
+        (dayGhosts.length ? T('，' + dayGhosts.length + ' 件重复预计', ', ' + dayGhosts.length + ' repeating') : ''));
       if (date === state.selDay) cell.setAttribute('aria-current', 'date');
       const top = document.createElement('span');
       top.className = 'cal-top';
@@ -1130,19 +1636,31 @@ function renderCal() {
         const overdue = openN > 0 && date < state.today;
         dot.className = 'cal-dot' + (overdue ? ' overdue' : openN === 0 ? ' done' : '');
         top.appendChild(dot);
+      } else if (dayGhosts.length) {
+        const dot = document.createElement('span');
+        dot.className = 'cal-dot ghost';
+        top.appendChild(dot);
       }
       cell.appendChild(top);
-      for (const t of dayTasks.slice(0, 2)) {
+      const shown = dayTasks.map(function (t) { return { t: t, g: false }; })
+        .concat(dayGhosts.map(function (t) { return { t: t, g: true }; }));
+      for (const x of shown.slice(0, 2)) {
+        const t = x.t;
         const chip = document.createElement('span');
-        const st = CORE.dueState(t, state.today);
-        chip.className = 'cal-chip' + (t.done ? ' is-done' : '') + (t.prio === 1 && !t.done ? ' is-high' : '') + (st === 'overdue' ? ' is-overdue' : '');
-        chip.textContent = t.title;
+        if (x.g) {
+          chip.className = 'cal-chip is-ghost';
+          chip.textContent = '↻ ' + t.title;
+        } else {
+          const st = CORE.dueState(t, state.today);
+          chip.className = 'cal-chip' + (t.done ? ' is-done' : '') + (t.prio === 1 && !t.done ? ' is-high' : '') + (st === 'overdue' ? ' is-overdue' : '');
+          chip.textContent = (t.repeat ? '↻ ' : '') + t.title;
+        }
         cell.appendChild(chip);
       }
-      if (dayTasks.length > 2) {
+      if (shown.length > 2) {
         const more = document.createElement('span');
         more.className = 'cal-more';
-        more.textContent = '+' + (dayTasks.length - 2);
+        more.textContent = '+' + (shown.length - 2);
         cell.appendChild(more);
       }
       row.appendChild(cell);
@@ -1150,15 +1668,64 @@ function renderCal() {
     grid.appendChild(row);
   }
   $('cal-legend').textContent = monthOpen ? T('本月 ' + monthOpen + ' 件未完成', monthOpen + ' open this month') : '';
-  renderCalDay(byDay);
+  renderCalDay(byDay, ghosts);
 }
 
-function renderCalDay(byDay) {
+// Coming occurrences of open repeating tasks in the month on screen (from
+// today on), keyed by day: a preview, they are created one at a time.
+function ghostsByDay() {
+  const map = new Map();
+  const last = CORE.fmtDate(new Date(state.calY, state.calM + 1, 0));
+  const first = CORE.fmtDate(new Date(state.calY, state.calM, 1));
+  for (const t of state.tasks) {
+    if (t.done || !t.repeat || !t.due) continue;
+    for (const d of CORE.upcoming(t, last, 400)) {
+      if (d < first || d < state.today) continue;
+      let arr = map.get(d);
+      if (!arr) { arr = []; map.set(d, arr); }
+      arr.push(t);
+    }
+  }
+  return map;
+}
+
+function buildGhostRow(t) {
+  const li = document.createElement('li');
+  li.className = 'task ghost';
+  const chk = document.createElement('span');
+  chk.className = 'tcheck';
+  chk.setAttribute('aria-hidden', 'true');
+  li.appendChild(chk);
+  const main = document.createElement('div');
+  main.className = 'tmain';
+  main.style.cursor = 'default';
+  const tt = document.createElement('div');
+  tt.className = 'ttitle';
+  tt.textContent = t.title;
+  main.appendChild(tt);
+  const meta = document.createElement('div');
+  meta.className = 'tmeta';
+  const r = document.createElement('span');
+  r.className = 'tchip rep';
+  r.textContent = '↻ ' + repeatLabel(t.repeat) + T(' · 预计', ' · upcoming');
+  r.title = T('完成当前这一次后才会生成', 'Created once the current one is done');
+  meta.appendChild(r);
+  main.appendChild(meta);
+  li.appendChild(main);
+  return li;
+}
+
+function renderCalDay(byDay, ghosts) {
   const list = $('cal-day-list');
   list.textContent = '';
   $('cal-day-title').textContent = dayTitle(state.selDay);
   $('cal-day-rel').textContent = dayRel(state.selDay);
   const dayTasks = byDay.get(state.selDay) || [];
+  const dayGhosts = (ghosts && ghosts.get(state.selDay)) || [];
+  if (!dayTasks.length && dayGhosts.length) {
+    dayGhosts.forEach(function (t) { list.appendChild(buildGhostRow(t)); });
+    return;
+  }
   if (!dayTasks.length) {
     const li = document.createElement('li');
     li.className = 'empty-hint';
@@ -1167,6 +1734,7 @@ function renderCalDay(byDay) {
     return;
   }
   buildRows(dayTasks, list);
+  dayGhosts.forEach(function (t) { list.appendChild(buildGhostRow(t)); });
 }
 
 function render() {
@@ -1208,7 +1776,7 @@ function renderChrome() {
   $('btn-add').textContent = T('添加', 'Add');
   $('due-today').textContent = T('今天', 'Today');
   $('due-tomorrow').textContent = T('明天', 'Tomorrow');
-  const chips = { all: ['全部', 'All'], today: ['今天', 'Today'], tomorrow: ['明天', 'Tomorrow'], overdue: ['逾期', 'Overdue'], undated: ['无日期', 'No date'], done: ['已完成', 'Done'] };
+  const chips = { all: ['全部', 'All'], today: ['今天', 'Today'], tomorrow: ['明天', 'Tomorrow'], overdue: ['逾期', 'Overdue'], undated: ['无日期', 'No date'], done: ['已完成', 'Done'], team: ['团队', 'Team'] };
   document.querySelectorAll('#filters .chip').forEach(function (c) {
     const l = chips[c.dataset.f];
     if (l) c.querySelector('.l').textContent = T(l[0], l[1]);
@@ -1222,7 +1790,10 @@ function renderChrome() {
   $('cal-new-prio').title = T('重要', 'Important');
   $('undo-btn').textContent = T('撤销', 'Undo');
   $('undo-close').title = T('关闭', 'Close');
+  document.querySelector('#filters .chip[data-f="team"]').title = T('各频道「团队待办」里指派给你的事', 'Team to-dos assigned to you in any channel');
+  $('new-rep').setAttribute('aria-label', T('重复', 'Repeat'));
   updatePrioButtons();
+  renderNewRepeat();
 }
 
 /* ==========================================================================
@@ -1233,6 +1804,11 @@ function onTaskAreaClick(e) {
   if (!actEl) return;
   const act = actEl.dataset.act;
   if (act === 'show-all') { state.filter = 'all'; renderList(); return; }
+  if (act === 'team-toggle') {
+    const tli = actEl.closest('[data-team-id]');
+    if (tli && !state.readOnly) toggleTeam(tli.dataset.room, tli.dataset.teamId);
+    return;
+  }
   if (act === 'clear-done') { clearDone(); return; }
   if (act === 'edit-prio') {
     if (state.edit) {
@@ -1248,7 +1824,20 @@ function onTaskAreaClick(e) {
   if (act === 'save-edit') { saveEdit(); return; }
   const task = state.tasks.find(function (t) { return t.id === id; });
   if (!task || state.readOnly) return;
-  if (act === 'toggle') { callFn('todoUpdate', { id: id, done: !task.done }).then(refresh).then(function () { focusRow(id); }); }
+  if (act === 'expand') { toggleExpand(id); return; }
+  if (act === 'sub-toggle' || act === 'sub-del') {
+    const sli = actEl.closest('[data-sub]');
+    if (!sli || state.readOnly) return;
+    const sid = sli.dataset.sub;
+    if (act === 'sub-toggle') subOp(id, 'toggle', { id: sid }).then(function () {
+      const again = document.querySelector('li.task[data-id="' + id + '"] [data-sub="' + sid + '"] .scheck');
+      if (again) again.focus({ preventScroll: true });
+    });
+    else subOp(id, 'remove', { id: sid });
+    return;
+  }
+  if (act === 'toggle') { toggleTask(id); }
+  else if (act === 'skip') { skipTask(id); }
   else if (act === 'prio') { callFn('todoUpdate', { id: id, priority: task.prio ? 'normal' : 'high' }).then(refresh); }
   else if (act === 'edit') { startEdit(id); }
   else if (act === 'del') { deleteTask(id); }
@@ -1256,7 +1845,7 @@ function onTaskAreaClick(e) {
 
 function onTaskAreaDblClick(e) {
   const main = e.target.closest('.tmain');
-  if (!main) return;
+  if (!main || e.target.closest('.subs-box')) return;
   const li = main.closest('[data-id]');
   if (!li || li.classList.contains('is-done')) return;
   startEdit(li.dataset.id);
@@ -1276,6 +1865,13 @@ function onTaskAreaChange(e) {
 
 function onTaskAreaKeydown(e) {
   const t = e.target;
+  if (t.closest && t.closest('.sub-add')) {
+    const li = t.closest('[data-id]');
+    if (!li) return;
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); addSub(li.dataset.id, t); }
+    else if (e.key === 'Escape') { e.preventDefault(); if (t.value) t.value = ''; else { delete state.expanded[li.dataset.id]; render(); focusRow(li.dataset.id); } }
+    return;
+  }
   if (state.edit && t.classList && (t.classList.contains('edit-text') || t.classList.contains('edit-due'))) {
     if (e.key === 'Enter') { e.preventDefault(); if (t.classList.contains('edit-due')) state.edit.due = t.value; saveEdit(); }
     else if (e.key === 'Escape') { e.preventDefault(); cancelEdit(); }
@@ -1288,6 +1884,7 @@ function onTaskAreaKeydown(e) {
     if (e.key === 'F2' || e.key === 'e' || e.key === 'E') { e.preventDefault(); startEdit(li.dataset.id); }
     else if (e.key === 'Delete') { e.preventDefault(); deleteTask(li.dataset.id); }
     else if (e.key === 's' || e.key === 'S') { e.preventDefault(); const s = li.querySelector('[data-act="prio"]'); if (s) s.click(); }
+    else if (e.key === 'c' || e.key === 'C') { e.preventDefault(); toggleExpand(li.dataset.id); }
   }
 }
 
@@ -1325,9 +1922,17 @@ function wire() {
   $('btn-add').addEventListener('click', addFromBar);
   $('new-title').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addFromBar(); } });
   $('new-due').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addFromBar(); } });
-  $('due-today').addEventListener('click', function () { $('new-due').value = state.today; });
-  $('due-tomorrow').addEventListener('click', function () { $('new-due').value = CORE.addDays(state.today, 1); });
+  $('due-today').addEventListener('click', function () { $('new-due').value = state.today; renderNewRepeat(); });
+  $('due-tomorrow').addEventListener('click', function () { $('new-due').value = CORE.addDays(state.today, 1); renderNewRepeat(); });
+  $('new-due').addEventListener('change', renderNewRepeat);
   $('new-prio').addEventListener('click', function () { state.newPrio = state.newPrio ? 0 : 1; updatePrioButtons(); });
+  $('new-rep').addEventListener('click', function () {
+    const box = $('new-repeat');
+    box.hidden = !box.hidden;
+    $('new-rep').setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
+    renderNewRepeat();
+    if (!box.hidden) { const k = box.querySelector('.rep-kind'); if (k) k.focus(); }
+  });
 
   $('filters').addEventListener('click', function (e) {
     const chip = e.target.closest('.chip');
@@ -1383,6 +1988,7 @@ function onCommand(cmd) {
   const s = String(cmd || '');
   if (s.indexOf('focus:') === 0) focusTask(s.slice(6));
   else if (s === 'add') { state.view = 'list'; render(); focusAdd(); }
+  else if (s === 'team') { state.view = 'list'; state.filter = 'team'; render(); loadTeam(); }
 }
 
 /* ==========================================================================
@@ -1396,7 +2002,8 @@ async function init() {
   } catch (e) { state.readOnly = false; }
   renderChrome();
   await refresh();
-  try { space.storage.watch(function () { refresh(); }); } catch (e) {}
+  try { space.storage.watch(function () { refresh(); loadTeamSoon(); }); } catch (e) {}
+  loadTeam();
   try { space.ui.onCommand(function (cmd) { onCommand(cmd); }); } catch (e) {}
   setInterval(checkDay, 60000);
   // notices and the status line follow the day only when something runs:

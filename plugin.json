@@ -1,20 +1,21 @@
 {
   "name": "task-pad",
-  "version": "0.2.0",
-  "description": "A to-do list and month calendar: quick add with due dates and priority, a status line on the right bar, Inbox reminders for what is due today or overdue (kept up to date day by day), agent tools (list/add/update/done) and a 'turn a message into a to-do' menu item.",
+  "version": "0.3.0",
+  "description": "A to-do list and month calendar with repeating tasks and subtask checklists, plus a shared team to-do list on every channel's head: due dates and priority, a right-bar status line, Inbox reminders for what is due today or overdue, agent tools, and a 'turn a message into a to-do' menu item (mine or the channel's team).",
   "extensions": {
     "pro.mira": {
       "apiVersion": 1,
       "displayName": "Task Pad",
       "displayNameZh": "待办与日程",
-      "descriptionZh": "轻量待办清单 + 月历：到期日与优先级、右栏状态行、今天到期或逾期的提醒进收件箱（按天自动更新）；给智能体提供 todo_list / todo_add / todo_update / todo_done 工具，还能把频道消息一键记成待办。",
+      "descriptionZh": "轻量待办清单 + 月历：重复任务（每天 / 工作日 / 每周几 / 每月几号 / 每隔 N 天）、子任务清单、到期日与优先级、右栏状态行、今天到期或逾期的提醒进收件箱；每个频道头部有一份「团队待办」，可指派给人、设截止、大家一起勾；消息菜单一键记成「我的」或「本频道团队」待办；给智能体提供待办与团队待办工具。",
       "category": "productivity",
       "permissions": [
         "inbox:post"
       ],
+      "engines": ">=0.0.931",
       "functions": {
         "entry": "pro.mira/functions.js",
-        "timeoutSec": 20
+        "timeoutSec": 30
       },
       "icon": "pro.mira/assets/icon.png",
       "cover": "pro.mira/assets/cover.png",
@@ -43,15 +44,27 @@
             },
             "popover": {
               "width": 460,
-              "maxHeight": 520
+              "maxHeight": 560
             }
+          },
+          {
+            "id": "team",
+            "slot": "channel.header",
+            "title": "Team to-dos",
+            "titleZh": "团队待办",
+            "ui": "pro.mira/ui/team.html",
+            "popover": {
+              "width": 480,
+              "maxHeight": 620
+            },
+            "status": true
           }
         ],
         "tools": [
           {
             "name": "todo_list",
             "fn": "todoList",
-            "description": "List the personal to-dos of the person this turn runs for. Returns each task with id, title, due (YYYY-MM-DD or null), priority (high/normal), done and state (overdue/today/tomorrow/future/none). Open tasks by default.",
+            "description": "List the personal to-dos of the person this turn runs for. Returns each task with id, title, due (YYYY-MM-DD or null), priority (high/normal), done, state (overdue/today/tomorrow/future/none), repeat (e.g. weekdays, weekly:mon,thu, monthly:15, every:3, or null) and, when it has a checklist, subtasks [{n, title, done}] with progress like 2/5. Open tasks by default.",
             "input": {
               "type": "object",
               "properties": {
@@ -74,7 +87,7 @@
           {
             "name": "todo_add",
             "fn": "todoAdd",
-            "description": "Add a personal to-do for the person this turn runs for (the same list the Task Pad page shows). Returns the created task with its id.",
+            "description": "Add a personal to-do for the person this turn runs for (the same list the Task Pad page shows). It can repeat (e.g. every weekday, every Monday and Thursday, the 1st of each month) and can carry a checklist of subtasks. Returns the created task with its id.",
             "input": {
               "type": "object",
               "properties": {
@@ -93,6 +106,17 @@
                     "normal"
                   ],
                   "description": "high marks the task as important."
+                },
+                "repeat": {
+                  "type": "string",
+                  "description": "How the task repeats: daily, weekdays, weekly:mon,thu (any of mon tue wed thu fri sat sun), monthly:15 (day of month; 31 means the month's last day when shorter), every:3 (every N days), or none to stop repeating. A plain weekly / monthly takes the weekday / day of the due date. A repeating task always has a due date (the first matching day from today when none is given). Completing it adds the next occurrence automatically."
+                },
+                "subtasks": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Checklist steps inside the task, in order (at most 50)."
                 }
               },
               "required": [
@@ -103,7 +127,7 @@
           {
             "name": "todo_update",
             "fn": "todoUpdate",
-            "description": "Change one personal to-do: rename it, move or clear its due date, change its priority, or mark it done / not done. Give the id from todo_list, or part of its title (match, open tasks only). If several open tasks match, nothing changes and the candidates are returned. Returns the updated task.",
+            "description": "Change one personal to-do: rename it, move or clear its due date, change its priority or how it repeats, skip this occurrence of a repeating task, edit its subtask checklist, or mark it done / not done (done on a repeating task adds its next occurrence, returned as next). Give the id from todo_list, or part of its title (match, open tasks only). If several open tasks match, nothing changes and the candidates are returned. Subtasks are referred to by their number n from todo_list (1 = first) or part of their text. Returns the updated task.",
             "input": {
               "type": "object",
               "properties": {
@@ -131,6 +155,42 @@
                   ],
                   "description": "high marks the task as important."
                 },
+                "repeat": {
+                  "type": "string",
+                  "description": "How the task repeats: daily, weekdays, weekly:mon,thu (any of mon tue wed thu fri sat sun), monthly:15 (day of month; 31 means the month's last day when shorter), every:3 (every N days), or none to stop repeating. A plain weekly / monthly takes the weekday / day of the due date. A repeating task always has a due date (the first matching day from today when none is given). Completing it adds the next occurrence automatically."
+                },
+                "skip": {
+                  "type": "boolean",
+                  "description": "true on a repeating task: skip this occurrence and move it to the next one (not marked done)."
+                },
+                "subtasks_add": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "New checklist steps to append."
+                },
+                "subtasks_done": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Subtasks to tick: numbers (\"1\") or part of their text."
+                },
+                "subtasks_undone": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Subtasks to untick: numbers or part of their text."
+                },
+                "subtasks_remove": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Subtasks to delete: numbers or part of their text."
+                },
                 "done": {
                   "type": "boolean",
                   "description": "true marks it done, false reopens it."
@@ -141,7 +201,7 @@
           {
             "name": "todo_done",
             "fn": "todoDone",
-            "description": "Mark an open to-do as done. Give the id from todo_list, or part of its title (match). If several open tasks match, nothing changes and the candidates are returned so you can call again with a longer match or an id.",
+            "description": "Mark an open personal to-do as done. Give the id from todo_list, or part of its title (match). If several open tasks match, nothing changes and the candidates are returned so you can call again with a longer match or an id. For a repeating task the next occurrence is added and returned as next.",
             "input": {
               "type": "object",
               "properties": {
@@ -152,6 +212,106 @@
                 "match": {
                   "type": "string",
                   "description": "Part of the task title, case-insensitive; used when the id is not known."
+                }
+              }
+            }
+          },
+          {
+            "name": "todo_team_list",
+            "fn": "teamToolList",
+            "description": "List the shared team to-dos kept per channel (group) in this Mira space, which everyone in the channel sees on its head under Team to-dos. Without channel: every channel with matching items. Each item has id, title, due, done, state, assignee (name or null), mine (assigned to the person this turn runs for) and addedBy. Use assigned=me to answer what is on my plate across teams.",
+            "input": {
+              "type": "object",
+              "properties": {
+                "channel": {
+                  "type": "string",
+                  "description": "Channel name (with or without #) or id; part of the name works when unique."
+                },
+                "assigned": {
+                  "type": "string",
+                  "enum": [
+                    "me",
+                    "unassigned",
+                    "any"
+                  ],
+                  "description": "Keep only items assigned to me, unassigned ones, or any (default)."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "done",
+                    "all"
+                  ],
+                  "description": "open (default), done or all."
+                }
+              }
+            }
+          },
+          {
+            "name": "todo_team_add",
+            "fn": "teamToolAdd",
+            "description": "Add a shared to-do to a channel's team list (visible to everyone in that channel). Only channels that already have a team list can be named (one appears once someone opens Team to-dos on the channel head). assignee: me, a person's name as the list knows them, or none. Returns the created item.",
+            "input": {
+              "type": "object",
+              "properties": {
+                "channel": {
+                  "type": "string",
+                  "description": "Channel name (with or without #) or id."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "What to do, one line."
+                },
+                "due": {
+                  "type": "string",
+                  "description": "Due date as YYYY-MM-DD, or today / tomorrow / next-week."
+                },
+                "assignee": {
+                  "type": "string",
+                  "description": "me, a person's name, or none (default)."
+                }
+              },
+              "required": [
+                "channel",
+                "title"
+              ]
+            }
+          },
+          {
+            "name": "todo_team_update",
+            "fn": "teamToolUpdate",
+            "description": "Change one shared team to-do: mark it done / not done, (re)assign it (me, a name, or none), move or clear its due date, or rename it. Give its id from todo_team_list, or part of its title (match, open items only; add channel to narrow). If several match, nothing changes and the candidates are returned.",
+            "input": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Item id from todo_team_list."
+                },
+                "match": {
+                  "type": "string",
+                  "description": "Part of the item title, case-insensitive; used when the id is not known."
+                },
+                "channel": {
+                  "type": "string",
+                  "description": "Channel name or id to search in."
+                },
+                "title": {
+                  "type": "string",
+                  "description": "New title, one line."
+                },
+                "due": {
+                  "type": "string",
+                  "description": "YYYY-MM-DD, today, tomorrow, next-week, or none to clear it."
+                },
+                "assignee": {
+                  "type": "string",
+                  "description": "me, a person's name, or none."
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "true marks it done, false reopens it."
                 }
               }
             }
